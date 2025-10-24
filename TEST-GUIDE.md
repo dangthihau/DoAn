@@ -1,307 +1,474 @@
-# Hướng Dẫn Test Dự Án
+# Hướng Dẫn Test Dự Án với POSTMAN
 
 ## Chuẩn Bị Trước Khi Test
 
-### 1. Đảm bảo MongoDB và RabbitMQ đang chạy
-```bash
-# Kiểm tra MongoDB
-mongod --version
-ps aux | grep mongod
+### 1. Đảm bảo tất cả services đang chạy
 
-# Kiểm tra RabbitMQ
-rabbitmqctl status
+```bash
+bash start-services.sh
 ```
 
-### 2. Cài đặt tất cả dependencies
+Hoặc chạy từng service trong 4 terminal riêng:
 ```bash
-npm run setup
+# Terminal 1
+cd auth && node index.js
+
+# Terminal 2
+cd product && node index.js
+
+# Terminal 3
+cd order && node index.js
+
+# Terminal 4
+cd api-gateway && node index.js
 ```
 
-## Test Auth Service
+### 2. Mở POSTMAN
 
-### 1. Khởi động Auth Service
-```bash
-cd auth
-node index.js
+Tải và cài đặt POSTMAN từ: https://www.postman.com/downloads/
+
+## Test Flow Hoàn Chỉnh với POSTMAN
+
+### MỤC 4: Tạo Tài Khoản Người Dùng (Register)
+
+**Request:**
+- Method: `POST`
+- URL: `http://localhost:3000/register`
+- Headers:
+  - `Content-Type`: `application/json`
+- Body (raw JSON):
+```json
+{
+  "username": "testuser",
+  "password": "password123"
+}
 ```
 
-### 2. Chạy test (terminal mới)
-```bash
-cd auth
-npm test
+**Expected Response (201 Created):**
+```json
+{
+  "id": "123e4567-e89b-12d3-a456-426614174000",
+  "username": "testuser",
+  "created_at": "2024-10-24T12:00:00.000Z"
+}
 ```
 
-### Test cases Auth Service:
-- ✓ Đăng ký người dùng mới
-- ✓ Lỗi khi username đã tồn tại
-- ✓ Đăng nhập thành công và nhận JWT token
-- ✓ Lỗi khi username không tồn tại
-- ✓ Lỗi khi mật khẩu sai
+**Lưu ý:** Password sẽ được hash tự động bằng bcrypt.
 
-### Test thủ công với curl:
+---
 
-**Đăng ký:**
-```bash
-curl -X POST http://localhost:3000/register \
-  -H "Content-Type: application/json" \
-  -d '{"username":"demo","password":"demo123"}'
+### MỤC 5: Đăng Nhập (Login)
+
+**Request:**
+- Method: `POST`
+- URL: `http://localhost:3000/login`
+- Headers:
+  - `Content-Type`: `application/json`
+- Body (raw JSON):
+```json
+{
+  "username": "testuser",
+  "password": "password123"
+}
 ```
 
-**Đăng nhập:**
-```bash
-curl -X POST http://localhost:3000/login \
-  -H "Content-Type: application/json" \
-  -d '{"username":"demo","password":"demo123"}'
+**Expected Response (200 OK):**
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjEyM2U0NTY3LWU4OWItMTJkMy1hNDU2LTQyNjYxNDE3NDAwMCIsInVzZXJuYW1lIjoidGVzdHVzZXIiLCJpYXQiOjE2OTg0NTYwMDB9.abc123xyz"
+}
 ```
 
-**Truy cập dashboard (cần token):**
-```bash
-curl -X GET http://localhost:3000/dashboard \
-  -H "Authorization: Bearer <your-jwt-token>"
+**QUAN TRỌNG:**
+- Copy token này và lưu lại!
+- Token này sẽ được sử dụng cho tất cả requests tiếp theo
+- Format: `Bearer <token>`
+
+---
+
+### MỤC 6: Tạo Sản Phẩm Mới (Create Product)
+
+**Request:**
+- Method: `POST`
+- URL: `http://localhost:3001/api/products`
+- Headers:
+  - `Content-Type`: `application/json`
+  - `Authorization`: `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...` (paste token từ bước login)
+- Body (raw JSON):
+```json
+{
+  "name": "iPhone 15 Pro",
+  "description": "Latest iPhone model with A17 chip",
+  "price": 999
+}
 ```
 
-## Test Product Service
-
-### Điều kiện tiên quyết:
-1. Auth Service phải đang chạy (port 3000)
-2. Product Service phải đang chạy (port 3001)
-3. MongoDB phải đang chạy
-4. RabbitMQ phải đang chạy
-5. User test phải được tạo trước
-
-### 1. Tạo user test (nếu chưa có)
-```bash
-curl -X POST http://localhost:3000/register \
-  -H "Content-Type: application/json" \
-  -d '{"username":"testuser","password":"password"}'
+**Expected Response (201 Created):**
+```json
+{
+  "id": "product-uuid-here",
+  "name": "iPhone 15 Pro",
+  "description": "Latest iPhone model with A17 chip",
+  "price": "999",
+  "created_by": "user-uuid",
+  "created_at": "2024-10-24T12:05:00.000Z"
+}
 ```
 
-### 2. Khởi động Product Service
-```bash
-cd product
-node index.js
-```
+**Lưu lại product ID** để dùng cho các bước sau!
 
-### 3. Chạy test (terminal mới)
-```bash
-cd product
-npm test
-```
+---
 
-### Test cases Product Service:
-- ✓ Tạo sản phẩm mới (cần authentication)
-- ✓ Lỗi khi thiếu tên sản phẩm
+### Lấy Danh Sách Sản Phẩm (Get All Products)
 
-### Test thủ công với curl:
+**Request:**
+- Method: `GET`
+- URL: `http://localhost:3001/api/products`
+- Headers:
+  - `Authorization`: `Bearer <your-token>`
 
-**Lấy token trước:**
-```bash
-TOKEN=$(curl -X POST http://localhost:3000/login \
-  -H "Content-Type: application/json" \
-  -d '{"username":"testuser","password":"password"}' | jq -r '.token')
-```
-
-**Tạo sản phẩm:**
-```bash
-curl -X POST http://localhost:3001/api/products \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{
-    "name": "Product Test",
-    "price": 100,
-    "description": "Test product description"
-  }'
-```
-
-**Lấy danh sách sản phẩm:**
-```bash
-curl -X GET http://localhost:3001/api/products \
-  -H "Authorization: Bearer $TOKEN"
-```
-
-## Test Order Service
-
-Order Service hoạt động như consumer từ RabbitMQ, không có HTTP endpoints trực tiếp.
-
-### Kiểm tra Order Service:
-
-1. **Khởi động Order Service:**
-```bash
-cd order
-node index.js
-```
-
-2. **Kiểm tra logs:**
-- Xem message: "Connecting to RabbitMQ..."
-- Sau 10 giây: "Connected to RabbitMQ"
-- Khi có order: "Consuming ORDER service"
-
-3. **Test integration với Product Service:**
-- Khi tạo order qua Product Service, Order Service sẽ tự động nhận và xử lý message
-
-## Test API Gateway
-
-### 1. Khởi động API Gateway
-```bash
-cd api-gateway
-node index.js
-```
-
-### 2. Test routing qua Gateway (port 3003):
-
-**Auth qua Gateway:**
-```bash
-curl -X POST http://localhost:3003/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"username":"gateway-test","password":"test123"}'
-```
-
-**Products qua Gateway:**
-```bash
-curl -X GET http://localhost:3003/products/api/products \
-  -H "Authorization: Bearer $TOKEN"
-```
-
-## Chạy Tất Cả Tests
-
-### Từ thư mục gốc:
-```bash
-npm test
-```
-
-Lệnh này sẽ chạy tất cả file test trong project:
-- `auth/src/test/authController.test.js`
-- `product/src/test/product.test.js`
-
-## Test Flow Hoàn Chỉnh
-
-### Scenario: Tạo user, đăng nhập, tạo product
-
-```bash
-# 1. Đăng ký user
-curl -X POST http://localhost:3000/register \
-  -H "Content-Type: application/json" \
-  -d '{"username":"fulltest","password":"pass123"}'
-
-# 2. Đăng nhập và lấy token
-TOKEN=$(curl -X POST http://localhost:3000/login \
-  -H "Content-Type: application/json" \
-  -d '{"username":"fulltest","password":"pass123"}' | jq -r '.token')
-
-echo "Token: $TOKEN"
-
-# 3. Tạo sản phẩm với token
-curl -X POST http://localhost:3001/api/products \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{
+**Expected Response (200 OK):**
+```json
+[
+  {
+    "id": "product-uuid-1",
+    "name": "iPhone 15 Pro",
+    "description": "Latest iPhone model",
+    "price": "999",
+    "created_by": "user-uuid",
+    "created_at": "2024-10-24T12:05:00.000Z"
+  },
+  {
+    "id": "product-uuid-2",
     "name": "MacBook Pro",
-    "price": 2500,
-    "description": "Latest MacBook Pro"
-  }'
-
-# 4. Lấy danh sách sản phẩm
-curl -X GET http://localhost:3001/api/products \
-  -H "Authorization: Bearer $TOKEN"
+    "description": "M3 chip",
+    "price": "2499",
+    "created_by": "user-uuid",
+    "created_at": "2024-10-24T12:06:00.000Z"
+  }
+]
 ```
+
+---
+
+### MỤC 8: Lấy Sản Phẩm Theo ID (Get Product By ID)
+
+**Đây là endpoint cần viết code trong 2 phút!**
+
+**Request:**
+- Method: `GET`
+- URL: `http://localhost:3001/api/products/{product-id}`
+  - Ví dụ: `http://localhost:3001/api/products/123e4567-e89b-12d3-a456-426614174000`
+- Headers:
+  - `Authorization`: `Bearer <your-token>`
+
+**Expected Response (200 OK):**
+```json
+{
+  "id": "123e4567-e89b-12d3-a456-426614174000",
+  "name": "iPhone 15 Pro",
+  "description": "Latest iPhone model",
+  "price": "999",
+  "created_by": "user-uuid",
+  "created_at": "2024-10-24T12:05:00.000Z"
+}
+```
+
+**Expected Response nếu không tìm thấy (404 Not Found):**
+```json
+{
+  "message": "Product not found"
+}
+```
+
+---
+
+### MỤC 7: Đặt Hàng (Buy Products)
+
+**Request:**
+- Method: `POST`
+- URL: `http://localhost:3001/api/products/buy`
+- Headers:
+  - `Content-Type`: `application/json`
+  - `Authorization`: `Bearer <your-token>`
+- Body (raw JSON):
+```json
+{
+  "ids": [
+    "product-uuid-1",
+    "product-uuid-2"
+  ]
+}
+```
+
+**Expected Response (201 Created):**
+```json
+{
+  "id": "order-uuid",
+  "user_id": "user-uuid",
+  "username": "testuser",
+  "products": [
+    {
+      "id": "product-uuid-1",
+      "name": "iPhone 15 Pro",
+      "price": "999"
+    },
+    {
+      "id": "product-uuid-2",
+      "name": "MacBook Pro",
+      "price": "2499"
+    }
+  ],
+  "total_price": "3498",
+  "status": "completed",
+  "created_at": "2024-10-24T12:10:00.000Z"
+}
+```
+
+---
+
+### Xem Danh Sách Đơn Hàng (Get All Orders)
+
+**Request:**
+- Method: `GET`
+- URL: `http://localhost:3002/api/orders`
+
+**Expected Response (200 OK):**
+```json
+[
+  {
+    "id": "order-uuid-1",
+    "user_id": "user-uuid",
+    "username": "testuser",
+    "products": [...],
+    "total_price": "3498",
+    "status": "completed",
+    "created_at": "2024-10-24T12:10:00.000Z"
+  }
+]
+```
+
+---
+
+## Test qua API Gateway (Port 3003)
+
+Tất cả các endpoints trên cũng có thể test qua API Gateway:
+
+### Register qua Gateway
+```
+POST http://localhost:3003/auth/register
+```
+
+### Login qua Gateway
+```
+POST http://localhost:3003/auth/login
+```
+
+### Create Product qua Gateway
+```
+POST http://localhost:3003/products/api/products
+```
+
+### Get Products qua Gateway
+```
+GET http://localhost:3003/products/api/products
+```
+
+### Get Product By ID qua Gateway
+```
+GET http://localhost:3003/products/api/products/{id}
+```
+
+### Buy Products qua Gateway
+```
+POST http://localhost:3003/products/api/products/buy
+```
+
+### Get Orders qua Gateway
+```
+GET http://localhost:3003/orders/api/orders
+```
+
+---
+
+## MỤC 8: Code Cần Viết Trong 2 Phút
+
+Theo yêu cầu sát hạch, bạn cần thêm endpoint GET /api/products/:id
+
+### File: product/src/controllers/productController.js
+
+Thêm method này:
+```javascript
+async getProductById(req, res, next) {
+  try {
+    const { id } = req.params;
+    const product = await this.productsService.getProductById(id);
+
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+
+    res.status(200).json(product);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Server error" });
+  }
+}
+```
+
+### File: product/src/routes/productRoutes.js
+
+Thêm route này (sau dòng router.get("/",...)):
+```javascript
+router.get("/:id", isAuthenticated, productController.getProductById.bind(productController));
+```
+
+**Lưu ý:** Code đã được implement sẵn trong dự án này!
+
+---
 
 ## Kiểm Tra Kết Quả Test
 
 ### Test thành công khi:
-- ✓ Tất cả test cases pass (màu xanh)
-- ✓ Không có error logs
-- ✓ MongoDB có data tương ứng
-- ✓ RabbitMQ queue hoạt động
+- ✅ Register trả về user info với id, username, created_at
+- ✅ Login trả về JWT token
+- ✅ Create product trả về product info
+- ✅ Get products trả về array của products
+- ✅ Get product by ID trả về đúng product
+- ✅ Buy products tạo order thành công
+- ✅ Get orders hiển thị orders đã tạo
 
-### Kiểm tra MongoDB:
-```bash
-# Kết nối MongoDB
-mongosh
+### Các lỗi thường gặp:
 
-# Kiểm tra databases
-show dbs
-
-# Kiểm tra collections
-use auth
-show collections
-db.users.find()
-
-use products
-show collections
-db.products.find()
-
-use orders
-show collections
-db.orders.find()
+#### 1. Unauthorized (401)
+```json
+{
+  "message": "Unauthorized"
+}
 ```
-
-### Kiểm tra RabbitMQ:
-```bash
-# Xem queues
-rabbitmqadmin list queues
-
-# Hoặc truy cập web interface
-# http://localhost:15672 (guest/guest)
-```
-
-## Các Lỗi Thường Gặp và Cách Xử Lý
-
-### 1. Test timeout
-```
-Error: Timeout of 20000ms exceeded
-```
+**Nguyên nhân:** Thiếu hoặc sai token
 **Giải pháp:**
-- Kiểm tra MongoDB và RabbitMQ đã chạy
-- Tăng timeout trong test config
+- Kiểm tra header `Authorization: Bearer <token>`
+- Đảm bảo token được copy đúng từ login response
 
-### 2. Connection refused
+#### 2. Username already taken
+```json
+{
+  "message": "Username already taken"
+}
 ```
-Error: connect ECONNREFUSED 127.0.0.1:3000
-```
-**Giải pháp:**
-- Đảm bảo service đang chạy
-- Kiểm tra port không bị chiếm
+**Nguyên nhân:** User đã tồn tại
+**Giải pháp:** Đổi username khác hoặc dùng username đó để login
 
-### 3. Authentication failed
+#### 3. Product not found (404)
+```json
+{
+  "message": "Product not found"
+}
 ```
-Error: Invalid token
-```
+**Nguyên nhân:** Product ID không tồn tại
 **Giải pháp:**
-- Tạo user test trước
-- Lấy token mới từ /login
+- Kiểm tra lại product ID
+- Tạo product mới trước
 
-### 4. MongoDB connection error
+#### 4. No products found
+```json
+{
+  "message": "No products found"
+}
 ```
-Error: MongoServerError
-```
-**Giải pháp:**
-- Khởi động MongoDB: `mongod`
-- Kiểm tra MONGODB_URI trong .env
+**Nguyên nhân:** Không có product nào trong đơn hàng
+**Giải pháp:** Kiểm tra lại product IDs trong request body
 
-### 5. RabbitMQ connection error
+#### 5. Connection refused
 ```
-Error: Failed to connect to RabbitMQ
+Error: connect ECONNREFUSED
 ```
+**Nguyên nhân:** Service không chạy
 **Giải pháp:**
-- Khởi động RabbitMQ: `rabbitmq-server`
-- Kiểm tra RABBITMQ_URI trong .env
+- Kiểm tra service đang chạy: `ps aux | grep node`
+- Start services: `bash start-services.sh`
+
+---
+
+## Tips cho Sát Hạch
+
+### Thời gian: 7 phút
+
+1. **KHÔNG lưu trữ sẵn** requests trong POSTMAN
+2. **PHẢI gõ lại** từng request từ đầu
+3. **Thứ tự thực hiện:**
+   - Mục 4: Register (30s)
+   - Mục 5: Login (30s) → Copy token ngay!
+   - Mục 6: Create Product (45s) → Copy product ID!
+   - Mục 7: Buy Products (45s)
+   - Mục 8: Get Product By ID - Viết code (2 phút)
+   - Mục 8: Test với POSTMAN (30s)
+
+### Checklist nhanh:
+
+- [ ] Services đang chạy
+- [ ] POSTMAN đã mở
+- [ ] Biết cách tạo request mới
+- [ ] Biết cách set Headers
+- [ ] Biết cách paste token vào Authorization
+- [ ] Code mục 8 đã thuộc trong đầu
+
+### Mẫu POSTMAN Collection
+
+Bạn có thể import collection này vào POSTMAN (chỉ để tham khảo, không dùng khi sát hạch):
+
+```json
+{
+  "info": {
+    "name": "Microservices E-Commerce",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Register",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "url": "http://localhost:3000/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\":\"testuser\",\"password\":\"password123\"}"
+        }
+      }
+    },
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "url": "http://localhost:3000/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\":\"testuser\",\"password\":\"password123\"}"
+        }
+      }
+    }
+  ]
+}
+```
+
+---
 
 ## Best Practices
 
-1. **Chạy services theo thứ tự:**
-   - MongoDB → RabbitMQ → Auth → Product → Order → API Gateway
+1. **Luôn kiểm tra services trước khi test**
+2. **Copy và lưu token ngay sau khi login**
+3. **Copy và lưu product IDs sau khi create**
+4. **Test theo đúng thứ tự:** Register → Login → Create → Buy
+5. **Kiểm tra response status code:** 200, 201, 400, 401, 404, 500
+6. **Đọc error messages** để biết lỗi gì
 
-2. **Clean data sau mỗi test:**
-   - Xóa test users trong MongoDB sau khi test xong
+---
 
-3. **Sử dụng environment riêng cho test:**
-   - Tạo database test riêng
-   - Không test trên production data
+## Next Steps
 
-4. **Chạy test isolated:**
-   - Mỗi test case độc lập
-   - Cleanup sau mỗi test
-
-5. **Monitor logs:**
-   - Theo dõi console logs của mỗi service
-   - Check MongoDB và RabbitMQ logs
+Sau khi test xong với POSTMAN:
+- Chạy automated tests: `npm test`
+- Đọc [README.md](./README.md) để hiểu kiến trúc
+- Setup GitHub Actions cho CI/CD (Mục 9-10)

@@ -57,6 +57,7 @@ Hệ thống quản lý người dùng, sản phẩm và đơn hàng theo kiến
 - **Authentication**: JWT (JSON Web Tokens)
 - **Password Hashing**: bcryptjs
 - **API Testing**: Postman
+- **Proxy**: http-proxy (API Gateway)
 
 ## Yêu Cầu Hệ Thống
 
@@ -66,7 +67,14 @@ Hệ thống quản lý người dùng, sản phẩm và đơn hàng theo kiến
 
 ## Cài Đặt
 
-### 1. Clone repository và cài đặt dependencies
+### Cách 1: Tự động (Khuyến nghị)
+
+```bash
+# Chạy script setup để cài đặt tất cả dependencies
+bash setup.sh
+```
+
+### Cách 2: Thủ công
 
 ```bash
 # Cài đặt dependencies gốc
@@ -79,7 +87,7 @@ cd order && npm install && cd ..
 cd api-gateway && npm install && cd ..
 ```
 
-### 2. Kiểm tra file .env
+### Kiểm tra file .env
 
 Mỗi service đã có file `.env` với cấu hình Supabase:
 - `auth/.env`
@@ -88,7 +96,21 @@ Mỗi service đã có file `.env` với cấu hình Supabase:
 
 ## Chạy Dự Án
 
-### Chạy từng service (Khuyến nghị - mở 4 terminal):
+### Cách 1: Tự động (Khuyến nghị)
+
+```bash
+# Chạy tất cả services cùng lúc
+bash start-services.sh
+```
+
+Script sẽ:
+- Tự động cài đặt dependencies nếu chưa có
+- Khởi động tất cả 4 services
+- Hiển thị status và hướng dẫn test
+
+Để dừng: Nhấn **Ctrl+C**
+
+### Cách 2: Chạy từng service (Mở 4 terminal riêng):
 
 **Terminal 1 - Auth Service:**
 ```bash
@@ -114,7 +136,9 @@ cd api-gateway
 node index.js
 ```
 
-Sau khi chạy thành công, bạn sẽ thấy:
+### Kiểm tra services đã chạy thành công
+
+Bạn sẽ thấy các thông báo:
 - Auth Service: `Server started on port 3000`
 - Product Service: `Product Service started on port 3001`
 - Order Service: `Order Service started on port 3002`
@@ -350,14 +374,14 @@ lsof -i :3000  # thay 3000 bằng port cần check
 kill -9 <PID>
 ```
 
-## CI/CD với GitHub Actions và Docker
+## CI/CD với GitHub Actions
 
-Dự án hỗ trợ CI/CD với GitHub Actions (Mục 9-10 trong phiếu sát hạch).
+Dự án hỗ trợ CI/CD với GitHub Actions (Mục 9 trong phiếu sát hạch).
 
-File `.github/workflows/docker-ci.yml` đã được tạo sẵn để:
-1. Build Docker images cho tất cả services
-2. Test với Docker Compose
-3. Verify tất cả services hoạt động
+File `.github/workflows/ci.yml` cần được tạo để:
+1. Install dependencies cho tất cả services
+2. Run tests
+3. Verify build thành công
 
 ### Setup GitHub Secrets:
 
@@ -366,24 +390,44 @@ Vào Settings > Secrets and variables > Actions, thêm:
 - `VITE_SUPABASE_ANON_KEY`
 
 Mỗi lần push code lên GitHub, workflow sẽ tự động:
-1. Build Docker images
-2. Start services với Docker Compose
-3. Kiểm tra logs
-4. Stop services
+1. Setup Node.js environment
+2. Install dependencies
+3. Run tests
+4. Verify all services can start
 
 ## Ưu Điểm So Với Bản Cũ
 
-✅ **Không cần MongoDB** - Dùng Supabase có sẵn
-✅ **Không cần RabbitMQ** - Đơn giản hóa communication
-✅ **Hỗ trợ Docker** - Chạy dễ dàng trên Windows
-✅ **Có endpoint GET /api/products/:id** - Đáp ứng mục 8
-✅ **CI/CD với Docker** - GitHub Actions tích hợp Docker
+✅ **Không cần MongoDB** - Dùng Supabase có sẵn, không cần cài đặt database
+✅ **Không cần RabbitMQ** - Đơn giản hóa communication giữa services
+✅ **Không cần Docker** - Chạy trực tiếp với Node.js, dễ debug
+✅ **Có endpoint GET /api/products/:id** - Đáp ứng mục 8 trong phiếu sát hạch
+✅ **CI/CD với GitHub Actions** - Tự động test và verify
 ✅ **Chạy được ngay** - Không cần cài đặt phức tạp
+✅ **Scripts tự động** - Setup và start services dễ dàng
+
+## Lưu Ý Quan Trọng Cho Sát Hạch
+
+### Thời gian: 7 phút để hoàn thành tất cả
+
+1. **KHÔNG được cài đặt hoặc lưu trữ sẵn** các mục kiểm tra APIs trong POSTMAN
+2. **KHÔNG sử dụng bất kỳ tài liệu tham khảo** hoặc mã nguồn khi sát hạch
+3. **PHẢI thực hiện lại thao tác** từ đầu với POSTMAN
+4. **Endpoint GET /product/:id** phải được viết lại trong vòng 2 phút
+
+### Checklist Sát Hạch:
+
+- [ ] Có mặt và trình minh chứng dự án trên Github
+- [ ] Trình bày kiến trúc và vấn đáp
+- [ ] POSTMAN: Tạo tài khoản người dùng
+- [ ] POSTMAN: Đăng nhập thành công
+- [ ] POSTMAN: Tạo sản phẩm mới
+- [ ] POSTMAN: Đặt hàng
+- [ ] Viết endpoint GET /product/:id trong 2 phút
+- [ ] GitHub Actions CI/CD
 
 ## Tài Liệu Bổ Sung
 
-- [DOCKER-GUIDE.md](./DOCKER-GUIDE.md) - Hướng dẫn chi tiết chạy với Docker trên Windows
-- [SETUP-GUIDE.md](./SETUP-GUIDE.md) - Hướng dẫn setup thông thường
+- [SETUP-GUIDE.md](./SETUP-GUIDE.md) - Hướng dẫn setup chi tiết
 - [TEST-GUIDE.md](./TEST-GUIDE.md) - Hướng dẫn test với POSTMAN
 
 ## Tác Giả

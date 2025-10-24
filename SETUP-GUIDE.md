@@ -3,11 +3,10 @@
 ## Yêu Cầu Hệ Thống
 
 - Node.js (v14 trở lên)
-- MongoDB
-- RabbitMQ (cho message broker)
-- npm hoặc yarn
+- npm
+- **KHÔNG CẦN MongoDB, RabbitMQ, hay Docker!**
 
-## Cấu Trúc Dự Án
+## Kiến Trúc Hệ Thống
 
 Dự án bao gồm 4 services:
 - **auth**: Service xác thực người dùng (port 3000)
@@ -15,14 +14,28 @@ Dự án bao gồm 4 services:
 - **order**: Service quản lý đơn hàng (port 3002)
 - **api-gateway**: API Gateway (port 3003)
 
-## Bước 1: Cài Đặt Dependencies
+Tất cả services sử dụng **Supabase PostgreSQL** làm database.
 
-### Cách 1: Sử dụng script tự động
+## Bước 1: Clone Repository
+
 ```bash
-npm run setup
+git clone <repository-url>
+cd <project-directory>
 ```
 
-### Cách 2: Cài đặt từng service
+## Bước 2: Cài Đặt Dependencies
+
+### Cách 1: Sử dụng script tự động (Khuyến nghị)
+```bash
+bash setup.sh
+```
+
+Script này sẽ tự động:
+- Cài đặt dependencies cho root project
+- Cài đặt dependencies cho tất cả services (auth, product, order, api-gateway)
+
+### Cách 2: Cài đặt thủ công
+
 ```bash
 # Cài đặt dependencies gốc
 npm install
@@ -34,55 +47,52 @@ cd order && npm install && cd ..
 cd api-gateway && npm install && cd ..
 ```
 
-## Bước 2: Cấu Hình Environment Variables
+## Bước 3: Kiểm Tra Environment Variables
+
+Tất cả services đã có sẵn file `.env` với cấu hình Supabase:
 
 ### Auth Service (.env)
 File: `auth/.env`
 ```
-MONGODB_AUTH_URI=mongodb://localhost:27017/auth
-JWT_SECRET=your_jwt_secret_key_here
-PORT=3000
+VITE_SUPABASE_URL=https://...supabase.co
+VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+JWT_SECRET=your_jwt_secret_key
 ```
 
 ### Product Service (.env)
 File: `product/.env`
 ```
-MONGODB_PRODUCT_URI=mongodb://localhost:27017/products
-RABBITMQ_URI=amqp://localhost:5672
-PORT=3001
-LOGIN_TEST_USER=testuser
-LOGIN_TEST_PASSWORD=password
+VITE_SUPABASE_URL=https://...supabase.co
+VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+JWT_SECRET=your_jwt_secret_key
 ```
 
 ### Order Service (.env)
 File: `order/.env`
 ```
-MONGODB_ORDER_URI=mongodb://localhost:27017/orders
-RABBITMQ_URI=amqp://localhost:5672
-PORT=3002
+VITE_SUPABASE_URL=https://...supabase.co
+VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ```
 
-## Bước 3: Khởi Động MongoDB và RabbitMQ
-
-### MongoDB
-```bash
-# Khởi động MongoDB
-mongod
-```
-
-### RabbitMQ
-```bash
-# Khởi động RabbitMQ (nếu đã cài đặt)
-rabbitmq-server
-```
-
-**Lưu ý**: Nếu chưa cài MongoDB và RabbitMQ:
-- MongoDB: https://www.mongodb.com/docs/manual/installation/
-- RabbitMQ: https://www.rabbitmq.com/download.html
+**Lưu ý:** Các biến môi trường đã được cấu hình sẵn. Không cần thay đổi gì!
 
 ## Bước 4: Khởi Động Services
 
-### Cách 1: Chạy từng service riêng lẻ (khuyến nghị để debug)
+### Cách 1: Chạy tất cả services cùng lúc (Khuyến nghị)
+
+```bash
+bash start-services.sh
+```
+
+Script này sẽ:
+- Tự động kiểm tra và cài đặt dependencies nếu chưa có
+- Khởi động tất cả 4 services
+- Hiển thị status và hướng dẫn test
+- Tạo logs trong thư mục `logs/`
+
+**Để dừng tất cả services:** Nhấn `Ctrl+C`
+
+### Cách 2: Chạy từng service riêng lẻ (Để debug)
 
 Mở 4 terminal riêng:
 
@@ -91,37 +101,43 @@ Mở 4 terminal riêng:
 cd auth
 node index.js
 ```
+Kết quả: `Server started on port 3000`
 
 **Terminal 2 - Product Service:**
 ```bash
 cd product
 node index.js
 ```
+Kết quả: `Product Service started on port 3001`
 
 **Terminal 3 - Order Service:**
 ```bash
 cd order
 node index.js
 ```
+Kết quả: `Order Service started on port 3002`
 
 **Terminal 4 - API Gateway:**
 ```bash
 cd api-gateway
 node index.js
 ```
-
-### Cách 2: Sử dụng script tự động (chạy background)
-```bash
-npm run start:all
-```
+Kết quả: `API Gateway listening on port 3003`
 
 ## Bước 5: Kiểm Tra Services Đang Chạy
 
-Sau khi khởi động, bạn sẽ thấy các thông báo:
-- Auth Service: `Server started on port 3000`
-- Product Service: `Server started on port 3001`
-- Order Service: `Server started on port 3002`
-- API Gateway: `API Gateway listening on port 3003`
+Sau khi khởi động thành công, bạn có thể test bằng cách:
+
+### Test Auth Service
+```bash
+curl http://localhost:3000/dashboard
+```
+Kết quả (nếu không có token): `{"message":"Unauthorized"}`
+
+### Test qua API Gateway
+```bash
+curl http://localhost:3003/auth/dashboard
+```
 
 ## Endpoints API
 
@@ -130,15 +146,15 @@ Sau khi khởi động, bạn sẽ thấy các thông báo:
   ```json
   {
     "username": "testuser",
-    "password": "password"
+    "password": "password123"
   }
   ```
 
-- `POST /login` - Đăng nhập
+- `POST /login` - Đăng nhập và nhận JWT token
   ```json
   {
     "username": "testuser",
-    "password": "password"
+    "password": "password123"
   }
   ```
 
@@ -146,17 +162,41 @@ Sau khi khởi động, bạn sẽ thấy các thông báo:
   Header: `Authorization: Bearer <token>`
 
 ### Product Service (port 3001)
-- `POST /api/products` - Tạo sản phẩm mới (cần authentication)
-- `GET /api/products` - Lấy danh sách sản phẩm
-- `GET /api/products/:id` - Lấy chi tiết sản phẩm
+- `POST /api/products` - Tạo sản phẩm mới (cần token)
+  ```json
+  {
+    "name": "iPhone 15",
+    "description": "Latest iPhone",
+    "price": 999
+  }
+  ```
+
+- `GET /api/products` - Lấy danh sách sản phẩm (cần token)
+
+- `GET /api/products/:id` - Lấy chi tiết sản phẩm theo ID (cần token)
+  **Đây là endpoint cho mục 8 trong phiếu sát hạch!**
+
+- `POST /api/products/buy` - Tạo đơn hàng (cần token)
+  ```json
+  {
+    "ids": ["product-uuid-1", "product-uuid-2"]
+  }
+  ```
 
 ### Order Service (port 3002)
-Service này consumer messages từ RabbitMQ queue
+- `GET /api/orders` - Lấy danh sách tất cả đơn hàng
+- `GET /api/orders/:id` - Lấy chi tiết đơn hàng theo ID
 
 ### API Gateway (port 3003)
-- `/auth/*` - Route đến Auth Service
-- `/products/*` - Route đến Product Service
-- `/orders/*` - Route đến Order Service
+Gateway route requests đến các services tương ứng:
+- `/auth/*` → Auth Service (port 3000)
+- `/products/*` → Product Service (port 3001)
+- `/orders/*` → Order Service (port 3002)
+
+**Ví dụ:**
+- `POST http://localhost:3003/auth/register`
+- `GET http://localhost:3003/products/api/products`
+- `GET http://localhost:3003/orders/api/orders`
 
 ## Testing
 
@@ -178,35 +218,13 @@ npm run test:product
 ### Chạy test riêng lẻ
 ```bash
 # Auth Service
-cd auth
-npm test
+cd auth && npm test
 
 # Product Service
-cd product
-npm test
+cd product && npm test
 ```
 
-## Lưu Ý Quan Trọng
-
-1. **MongoDB và RabbitMQ phải chạy trước** khi khởi động các services
-2. **Auth Service phải chạy trước** khi test Product Service (vì Product test cần token từ Auth)
-3. Để test Product Service, cần tạo user test trước:
-   ```bash
-   # Đăng ký user test
-   curl -X POST http://localhost:3000/register \
-     -H "Content-Type: application/json" \
-     -d '{"username":"testuser","password":"password"}'
-   ```
-
 ## Troubleshooting
-
-### Lỗi kết nối MongoDB
-- Kiểm tra MongoDB đã chạy: `ps aux | grep mongod`
-- Kiểm tra connection string trong file .env
-
-### Lỗi kết nối RabbitMQ
-- Kiểm tra RabbitMQ đã chạy: `rabbitmqctl status`
-- Kiểm tra RABBITMQ_URI trong file .env
 
 ### Port đã được sử dụng
 ```bash
@@ -217,7 +235,94 @@ lsof -i :3000  # thay 3000 bằng port cần check
 kill -9 <PID>
 ```
 
+### Lỗi "Cannot find module"
+```bash
+# Cài lại dependencies
+npm install
+cd auth && npm install && cd ..
+cd product && npm install && cd ..
+cd order && npm install && cd ..
+cd api-gateway && npm install && cd ..
+```
+
 ### Test thất bại
 - Đảm bảo tất cả services đang chạy
-- Kiểm tra MongoDB và RabbitMQ hoạt động
-- Tạo user test trước khi chạy Product test
+- Kiểm tra file .env đã đúng
+- Xem logs trong thư mục `logs/` (nếu dùng script start-services.sh)
+
+### Services không start
+```bash
+# Kiểm tra Node.js version
+node --version  # Cần >= v14
+
+# Kiểm tra logs
+cat logs/auth.log
+cat logs/product.log
+cat logs/order.log
+cat logs/gateway.log
+```
+
+## Cấu Trúc Thư Mục
+
+```
+project/
+├── auth/                   # Auth Service
+│   ├── src/
+│   │   ├── config/         # Supabase config
+│   │   ├── controllers/    # Auth controllers
+│   │   ├── middlewares/    # JWT middleware
+│   │   ├── repositories/   # Database access
+│   │   ├── services/       # Business logic
+│   │   └── test/          # Test files
+│   ├── .env
+│   ├── index.js
+│   └── package.json
+├── product/                # Product Service
+│   ├── src/
+│   │   ├── config/         # Supabase config
+│   │   ├── controllers/    # Product controllers
+│   │   ├── repositories/   # Database access
+│   │   ├── routes/         # API routes
+│   │   ├── services/       # Business logic
+│   │   ├── utils/          # Utilities
+│   │   └── test/          # Test files
+│   ├── .env
+│   ├── index.js
+│   └── package.json
+├── order/                  # Order Service
+│   ├── src/
+│   │   ├── config/         # Supabase config
+│   │   └── app.js         # Main app
+│   ├── .env
+│   ├── index.js
+│   └── package.json
+├── api-gateway/            # API Gateway
+│   ├── index.js
+│   └── package.json
+├── supabase/
+│   └── migrations/        # Database migrations
+├── logs/                  # Service logs (created by start script)
+├── .github/
+│   └── workflows/
+│       └── ci.yml        # GitHub Actions CI/CD
+├── setup.sh              # Setup script
+├── start-services.sh     # Start all services
+├── README.md
+├── SETUP-GUIDE.md
+└── TEST-GUIDE.md
+```
+
+## Ưu Điểm Của Kiến Trúc Này
+
+✅ **Đơn giản:** Không cần MongoDB, RabbitMQ, Docker
+✅ **Nhanh chóng:** Setup và chạy trong vài phút
+✅ **Modern:** Sử dụng Supabase (PostgreSQL managed service)
+✅ **Dễ debug:** Chạy trực tiếp với Node.js
+✅ **CI/CD ready:** Có GitHub Actions workflow
+✅ **Production-ready:** Supabase handle scaling tự động
+
+## Next Steps
+
+Sau khi setup xong, đọc:
+- [TEST-GUIDE.md](./TEST-GUIDE.md) - Hướng dẫn test chi tiết với POSTMAN
+- [README.md](./README.md) - Tổng quan về dự án và kiến trúc
